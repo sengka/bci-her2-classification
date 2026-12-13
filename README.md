@@ -20,7 +20,7 @@ herkes kendi Colab hesabına indirir.
 ## Ortak sözleşme
 
 - `BCIDataset(root, transform)` her örnek için `(görüntü, etiket, dosya_adı)` döndürür. Etiket 0-3.
-- `build_model(ad, pretrained, freeze)` bir `nn.Module` döndürür. Çıkış 4 logit (sıralı kayıpta 3).
+- `build_model(ad, num_outputs, width, depth, dropout, use_bn, use_skip)` bir `nn.Module` döndürür. Modeller (`plain_cnn`, `mini_resnet`, `dw_cnn`) bize ait, hazır model ve ağırlık kullanılmaz. Çıkış 4 logit (sıralı kayıpta 3). Her modelde `features`, `classifier` ve `gradcam_layer()` bulunur.
 - `compute_metrics(y_true, y_prob)` bir sözlük döndürür: makro-F1, dengeli doğruluk, sınıf bazlı değerler, ROC-AUC, QWK, MAE.
 - TensorBoard klasörü: `runs/{deney}/{model}_{tohum}`.
 

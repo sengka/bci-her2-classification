@@ -1,10 +1,10 @@
 """Eğitim döngüsü: TensorBoard kaydı, erken durdurma, en iyi model ve sonuç CSV'si.
 
 Örnek (Colab):
-    python src/train.py --cache /content/cache --exp E1 --model resnet18 --seed 42
+    python src/train.py --cache /content/cache --exp E1 --model mini_resnet --seed 42
 
 Hızlı deneme (iki epoch, 256 örnek):
-    python src/train.py --cache /content/cache --exp deneme --model scratch_cnn --epochs 2 --limit 256
+    python src/train.py --cache /content/cache --exp deneme --model plain_cnn --epochs 2 --limit 256
 
 Akış:
     1. Eğitim önbelleğini yükle, sınıf oranlarını koruyarak %15'ini doğrulamaya ayır (sabit bölme tohumu).
@@ -36,7 +36,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 from augment import AUGMENT_MODES, build_transforms
 from bci_data import CLASS_NAMES, CachedBCIDataset, stratified_train_val_indices
-from models import FREEZE_MODES, MODEL_NAMES, build_model, count_parameters
+from models import MODEL_NAMES, build_model, count_parameters
 
 # Kişi 2'nin metrik modülü (src/metrics.py) varsa onu kullanırız; yoksa aşağıdaki sade sürüm devreye girer.
 # Sözleşme: compute_metrics(y_true, y_prob) -> sözlük; en az "macro_f1", "balanced_acc", "accuracy" anahtarları.
@@ -69,13 +69,6 @@ def set_seed(seed):
     np.random.seed(seed)
     torch.manual_seed(seed)
     torch.cuda.manual_seed_all(seed)
-
-
-def default_lr(model_name, freeze, pretrained):
-    """Sıfırdan CNN ve sadece sınıflandırıcı eğitilirken 1e-3, hazır ağırlıklı ince ayarda 1e-4."""
-    if model_name == "scratch_cnn" or not pretrained or freeze == "head_only":
-        return 1e-3
-    return 1e-4
 
 
 def class_weights(labels, num_classes, device):
@@ -149,16 +142,20 @@ def parse_args():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--cache", required=True, help="cache_images.py'nin yazdığı klasör")
     ap.add_argument("--exp", required=True, help="deney kodu, ör. E1")
-    ap.add_argument("--model", default="resnet18", choices=MODEL_NAMES)
+    ap.add_argument("--model", default="mini_resnet", choices=MODEL_NAMES)
     ap.add_argument("--modality", default="IHC", choices=["IHC", "HE"])
     ap.add_argument("--size", type=int, default=224, help="önbellek boyutu")
-    ap.add_argument("--pretrained", action=argparse.BooleanOptionalAction, default=True)
-    ap.add_argument("--freeze", default="full", choices=FREEZE_MODES)
+    # Mimari ve ablasyon düğmeleri (models.py)
+    ap.add_argument("--width", type=int, default=32, help="ilk katmandaki kanal sayısı")
+    ap.add_argument("--depth", type=int, default=None, help="blok sayısı (mini_resnet'te aşama başına)")
+    ap.add_argument("--dropout", type=float, default=0.3)
+    ap.add_argument("--no-bn", action="store_true", help="BatchNorm'u kapat (ablasyon)")
+    ap.add_argument("--no-skip", action="store_true", help="atlama bağlantısını kapat (mini_resnet ablasyonu)")
     ap.add_argument("--augment", default="flip_rot", choices=AUGMENT_MODES)
     ap.add_argument("--loss", default="ce", choices=["ce", "weighted_ce"])
     ap.add_argument("--epochs", type=int, default=40)
     ap.add_argument("--batch-size", type=int, default=32)
-    ap.add_argument("--lr", type=float, default=None, help="verilmezse modele göre otomatik")
+    ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--weight-decay", type=float, default=1e-4)
     ap.add_argument("--patience", type=int, default=7)
     ap.add_argument("--seed", type=int, default=42)
@@ -179,7 +176,7 @@ def main():
     set_seed(args.seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     use_amp = args.amp and device.type == "cuda"
-    lr = args.lr if args.lr is not None else default_lr(args.model, args.freeze, args.pretrained)
+    lr = args.lr
 
     run_name = f"{args.model}{'_' + args.tag if args.tag else ''}_{args.seed}"
     run_dir = os.path.join(args.out, args.exp, run_name)
@@ -201,7 +198,8 @@ def main():
     print(f"eğitim={len(train_ds)} {train_ds.class_counts()}  doğrulama={len(val_ds)} {val_ds.class_counts()}")
 
     # --- model, kayıp, eniyileyici ---
-    model = build_model(args.model, pretrained=args.pretrained, freeze=args.freeze).to(device)
+    model = build_model(args.model, width=args.width, depth=args.depth, dropout=args.dropout,
+                        use_bn=not args.no_bn, use_skip=not args.no_skip).to(device)
     total_p, train_p = count_parameters(model)
     print(f"{run_name}: toplam={total_p / 1e6:.2f} M  eğitilebilir={train_p / 1e6:.2f} M  cihaz={device}  lr={lr}")
     weight = class_weights(train_ds.labels, len(CLASS_NAMES), device) if args.loss == "weighted_ce" else None
@@ -269,15 +267,18 @@ def main():
         plt.close(fig)
         print(f"TEST  makro-F1 {test_metrics['macro_f1']:.4f}  dengeli-doğ {test_metrics['balanced_acc']:.4f}")
 
-    hparams = {"model": args.model, "modality": args.modality, "pretrained": args.pretrained,
-               "freeze": args.freeze, "augment": args.augment, "loss": args.loss, "lr": lr,
-               "batch_size": args.batch_size, "size": args.size, "seed": args.seed}
+    hparams = {"model": args.model, "modality": args.modality, "width": args.width,
+               "depth": args.depth if args.depth is not None else -1, "dropout": args.dropout,
+               "use_bn": not args.no_bn, "use_skip": not args.no_skip, "augment": args.augment,
+               "loss": args.loss, "lr": lr, "batch_size": args.batch_size, "size": args.size,
+               "seed": args.seed}
     writer.add_hparams(hparams, {"hparam/val_macro_f1": best_f1})
     writer.close()
 
     row = {
         "exp": args.exp, "run": run_name, "model": args.model, "modality": args.modality,
-        "size": args.size, "pretrained": args.pretrained, "freeze": args.freeze,
+        "size": args.size, "width": args.width, "depth": args.depth if args.depth is not None else "",
+        "dropout": args.dropout, "use_bn": not args.no_bn, "use_skip": not args.no_skip,
         "augment": args.augment, "loss": args.loss, "lr": lr, "batch_size": args.batch_size,
         "seed": args.seed, "epochs_run": epochs_run, "best_epoch": best_epoch,
         "val_macro_f1": round(best_metrics["macro_f1"], 4),
