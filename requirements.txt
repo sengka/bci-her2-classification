@@ -1,0 +1,10 @@
+# Colab'da torch, torchvision, numpy, pandas, matplotlib, scikit-learn, pillow zaten kurulu gelir.
+# Yerelde çalıştırırken:
+torch
+torchvision
+tensorboard
+scikit-learn
+numpy
+pandas
+matplotlib
+pillow

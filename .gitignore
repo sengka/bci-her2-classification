@@ -1,0 +1,16 @@
+# Veri ve çıktılar repoya girmez (BCI lisansı: veriyi paylaşmıyoruz)
+data/
+bci/
+runs/
+checkpoints/
+cache/
+*.pt
+*.pth
+*.npy
+*.zip
+
+# Python / Colab
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
