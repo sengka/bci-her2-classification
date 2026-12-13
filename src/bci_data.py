@@ -14,6 +14,7 @@ import random
 import re
 from collections import Counter
 
+import numpy as np
 from PIL import Image
 from torch.utils.data import Dataset
 
@@ -94,6 +95,38 @@ class BCIDataset(Dataset):
 
     def class_counts(self):
         """Sınıf adına göre örnek sayıları, ör. {'0': 120, '1+': 300, ...}."""
+        counts = Counter(self.labels)
+        return {name: counts.get(i, 0) for i, name in enumerate(CLASS_NAMES)}
+
+
+class CachedBCIDataset(Dataset):
+    """`cache_images.py`'nin ürettiği .npz dosyasından okur (disk okuması yok, çok hızlı).
+
+    BCIDataset ile aynı sözleşme: her örnek (görüntü, etiket, dosya_adı). Görüntü, `transform`
+    verilmezse PIL görüntüsü olarak döner. Böylece aynı torchvision dönüşümleri iki sınıfta da çalışır.
+    `indices` ile eğitim/doğrulama alt kümesi seçilir.
+    """
+
+    def __init__(self, npz_path, transform=None, indices=None):
+        data = np.load(npz_path)
+        images, labels, names = data["images"], data["labels"], data["names"]
+        if indices is not None:
+            images, labels, names = images[indices], labels[indices], names[indices]
+        self.images = images
+        self.labels = [int(x) for x in labels]
+        self.files = [str(x) for x in names]
+        self.transform = transform
+
+    def __len__(self):
+        return len(self.files)
+
+    def __getitem__(self, idx):
+        image = Image.fromarray(self.images[idx])
+        if self.transform is not None:
+            image = self.transform(image)
+        return image, self.labels[idx], self.files[idx]
+
+    def class_counts(self):
         counts = Counter(self.labels)
         return {name: counts.get(i, 0) for i, name in enumerate(CLASS_NAMES)}
 
