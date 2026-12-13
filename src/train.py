@@ -129,13 +129,19 @@ def confusion_figure(y_true, y_prob, title):
 
 
 def append_result_row(path, row):
+    """Sonuç satırını CSV'ye ekler. Yeni sütun gelirse eski satırlar korunur, başlık genişletilir."""
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-    new_file = not os.path.exists(path)
-    with open(path, "a", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(row.keys()))
-        if new_file:
-            writer.writeheader()
-        writer.writerow(row)
+    rows = []
+    if os.path.exists(path):
+        with open(path, newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+    fieldnames = list(rows[0].keys()) if rows else []
+    fieldnames += [k for k in row if k not in fieldnames]
+    rows.append(row)
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, restval="")
+        writer.writeheader()
+        writer.writerows(rows)
 
 
 def parse_args():
@@ -214,6 +220,7 @@ def main():
 
     # --- eğitim ---
     best_f1, best_epoch, best_metrics, wait = -1.0, 0, {}, 0
+    last_metrics = {}
     best_path = os.path.join(run_dir, "best.pt")
     t0 = time.time()
     epochs_run = 0
@@ -223,6 +230,7 @@ def main():
         val_loss, y_true, y_prob = evaluate(model, val_loader, loss_fn, device, use_amp)
         m = get_metrics(y_true, y_prob)
         scheduler.step()
+        last_metrics = m
 
         writer.add_scalar("loss/train", train_loss, epoch)
         writer.add_scalar("loss/val", val_loss, epoch)
@@ -284,6 +292,7 @@ def main():
         "val_macro_f1": round(best_metrics["macro_f1"], 4),
         "val_balanced_acc": round(best_metrics["balanced_acc"], 4),
         "val_accuracy": round(best_metrics["accuracy"], 4),
+        "val_macro_f1_last": round(last_metrics["macro_f1"], 4),
         "test_macro_f1": round(test_metrics["macro_f1"], 4) if test_metrics else "",
         "test_balanced_acc": round(test_metrics["balanced_acc"], 4) if test_metrics else "",
         "train_time_s": round(train_time),
