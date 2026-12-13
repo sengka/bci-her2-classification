@@ -32,10 +32,43 @@ herkes kendi Colab hesabına indirir.
 
 ## Colab'da çalıştırma
 
+BCI verisini https://bupt-ai-cz.github.io/BCI sayfasındaki formla isteyin (veri repoya konmaz).
+Zip'i Drive'a koyup Colab'ın yerel diskine açın:
+
 ```python
 from google.colab import drive
 drive.mount('/content/drive')
+!cp /content/drive/MyDrive/BCI_dataset.zip /content/
+!unzip -q /content/BCI_dataset.zip -d /content/bci
 !git clone https://github.com/sengka/bci-her2-classification.git
-%cd bci-her2-classification
-!python src/bci_data.py /content/bci/<...>/IHC/train
 ```
+
+1. Veri kontrolü (görüntü sayısı ve sınıf dağılımı):
+```python
+!python /content/bci-her2-classification/src/bci_data.py /content/bci/BCI_dataset/IHC/train
+```
+2. Görüntüleri bir kere 224x224'e küçültüp önbelleğe al (yaklaşık 4 dakika):
+```python
+!python /content/bci-her2-classification/src/cache_images.py --root /content/bci/BCI_dataset --out /content/cache --size 224
+```
+3. Modellerin parametre sayısı ve çıkış boyutları:
+```python
+!python /content/bci-her2-classification/src/models.py
+```
+4. Hızlı deneme (2 epoch, 256 örnek):
+```python
+!python /content/bci-her2-classification/src/train.py --cache /content/cache --exp deneme --model plain_cnn --epochs 2 --limit 256 --out /content/runs --results /content/deneme.csv
+```
+5. Gerçek eğitim (sonuçlar ortak Drive klasörüne yazılır):
+```python
+!python /content/bci-her2-classification/src/train.py --cache /content/cache --exp E1 --model mini_resnet --seed 42 --out /content/drive/MyDrive/bci-her2-classification/runs --results /content/drive/MyDrive/bci-her2-classification/results.csv
+```
+6. TensorBoard:
+```python
+%load_ext tensorboard
+%tensorboard --logdir /content/drive/MyDrive/bci-her2-classification/runs
+```
+
+`train.py` seçenekleri: `--model` (plain_cnn, mini_resnet, dw_cnn), `--modality` (IHC, HE), `--size`,
+`--augment` (none, flip_rot, flip_rot_color), `--loss` (ce, weighted_ce), `--width`, `--depth`, `--dropout`,
+`--no-bn`, `--no-skip`, `--seed`, `--eval-test` (test kümesini en sonda bir kere değerlendirir).
