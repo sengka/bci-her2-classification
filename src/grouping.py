@@ -80,12 +80,40 @@ def load_or_make_groups(cache_dir, size, names, group_modality="HE", n_clusters=
     return np.array([mapping[n] for n in names], dtype=np.int64)
 
 
-def grouped_train_val_indices(labels, groups, val_fraction=0.15, seed=42):
-    """Aynı grup tek tarafa düşer. Sınıf oranları olabildiğince korunur. -> (train_idx, val_idx) sıralı listeler."""
+def _fold_scores(labels, folds, val_fraction):
+    """Her fold için denge puanı (düşük = iyi): boyutun hedeften sapması + sınıf oranlarının genelden sapması."""
+    labels = np.asarray(labels)
+    k = int(labels.max()) + 1
+    overall = np.bincount(labels, minlength=k) / len(labels)
+    scores = []
+    for _, va in folds:
+        p = np.bincount(labels[va], minlength=k) / max(len(va), 1)
+        size_err = abs(len(va) / len(labels) - val_fraction) / val_fraction
+        class_err = float(np.sum(np.abs(p - overall) / overall))
+        scores.append(size_err + class_err)
+    return scores
+
+
+def grouped_folds(labels, groups, val_fraction=0.15, seed=42):
+    """StratifiedGroupKFold'un tüm fold'ları: [(train_idx, val_idx), ...] (numpy dizileri)."""
     labels, groups = np.asarray(labels), np.asarray(groups)
     n_splits = max(2, round(1.0 / val_fraction))
     sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=seed)
-    tr, va = next(iter(sgkf.split(np.zeros(len(labels)), labels, groups)))
+    return list(sgkf.split(np.zeros(len(labels)), labels, groups))
+
+
+def grouped_train_val_indices(labels, groups, val_fraction=0.15, seed=42, fold=None):
+    """Aynı grup tek tarafa düşer. -> (train_idx, val_idx) sıralı listeler.
+
+    Gruplar eşit büyüklükte olmadığı için fold'lar dengesiz çıkabilir (doğrulamada çok az örnek ya da
+    bir sınıf neredeyse hiç yok). `fold=None` ise boyutu ve sınıf oranları en dengeli fold otomatik seçilir
+    (deterministik). Belirli bir fold için 0..n_splits-1 verilir.
+    """
+    folds = grouped_folds(labels, groups, val_fraction, seed)
+    if fold is None:
+        scores = _fold_scores(np.asarray(labels), folds, val_fraction)
+        fold = int(np.argmin(scores))
+    tr, va = folds[fold]
     return sorted(int(i) for i in tr), sorted(int(i) for i in va)
 
 
@@ -114,11 +142,17 @@ def _main():
         return {n: int(v) for n, v in zip(CLASS_NAMES, c)}
 
     tr_r, va_r = stratified_train_val_indices(ds.labels, args.val_fraction, args.split_seed)
-    tr_g, va_g = grouped_train_val_indices(ds.labels, groups, args.val_fraction, args.split_seed)
     print(f"rastgele bölme: eğitim={len(tr_r)} doğrulama={len(va_r)} {counts(va_r)}")
-    print(f"gruplu bölme:   eğitim={len(tr_g)} doğrulama={len(va_g)} {counts(va_g)}")
+    folds = grouped_folds(ds.labels, groups, args.val_fraction, args.split_seed)
+    scores = _fold_scores(np.asarray(ds.labels), folds, args.val_fraction)
+    best = int(np.argmin(scores))
+    print("gruplu bölme, tüm fold'lar (puan düşük = dengeli):")
+    for i, (tr, va) in enumerate(folds):
+        mark = "  <- otomatik seçilen" if i == best else ""
+        print(f"  fold {i}: doğrulama={len(va)} {counts(va)} puan={scores[i]:.2f}{mark}")
+    tr_g, va_g = grouped_train_val_indices(ds.labels, groups, args.val_fraction, args.split_seed)
     shared = set(groups[tr_g]) & set(groups[va_g])
-    print(f"gruplu bölmede hem eğitimde hem doğrulamada bulunan grup sayısı: {len(shared)} (0 olmalı)")
+    print(f"seçilen fold'da hem eğitimde hem doğrulamada bulunan grup sayısı: {len(shared)} (0 olmalı)")
     shared_r = set(groups[tr_r]) & set(groups[va_r])
     print(f"rastgele bölmede ortak grup sayısı: {len(shared_r)} / {len(sizes)}")
 
