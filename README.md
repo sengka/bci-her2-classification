@@ -72,3 +72,13 @@ drive.mount('/content/drive')
 `train.py` seçenekleri: `--model` (plain_cnn, mini_resnet, dw_cnn), `--modality` (IHC, HE), `--size`,
 `--augment` (none, flip_rot, flip_rot_color), `--loss` (ce, weighted_ce), `--width`, `--depth`, `--dropout`,
 `--no-bn`, `--no-skip`, `--seed`, `--eval-test` (test kümesini en sonda bir kere değerlendirir).
+
+`--split-mode grouped` doğrulamayı rastgele yama yerine yaklaşık slayt gruplarına göre ayırır (`src/grouping.py`, E6).
+Gruplar H&E renk özelliklerinden KMeans ile bulunur, gerçek hasta kimliği değildir. Bölmeyi eğitimsiz incelemek için:
+```python
+!python /content/bci-her2-classification/src/grouping.py --cache /content/cache
+```
+Gruplu bölmeyle eğitim (`--tag grouped` ile, tohum 42, 43, 44):
+```python
+!python /content/bci-her2-classification/src/train.py --cache /content/cache --exp E6 --model dw_cnn --split-mode grouped --tag grouped --patience 40 --seed 42 --out /content/drive/MyDrive/bci-her2-classification/runs --results /content/drive/MyDrive/bci-her2-classification/results.csv
+```
