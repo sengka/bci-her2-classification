@@ -38,6 +38,7 @@ from torch.utils.tensorboard import SummaryWriter
 from augment import AUGMENT_MODES, build_transforms
 from bci_data import CLASS_NAMES, CachedBCIDataset, stratified_train_val_indices
 from grouping import grouped_train_val_indices, load_or_make_groups
+from losses import LOSS_NAMES, build_loss, logits_to_probs, make_weighted_sampler, num_outputs_for
 from models import MODEL_NAMES, build_model, count_parameters
 
 # Kişi 2'nin metrik modülü (src/metrics.py) varsa onu kullanırız; yoksa aşağıdaki sade sürüm devreye girer.
@@ -97,7 +98,7 @@ def run_epoch_train(model, loader, loss_fn, optimizer, scaler, device, use_amp):
 
 
 @torch.no_grad()
-def evaluate(model, loader, loss_fn, device, use_amp):
+def evaluate(model, loader, loss_fn, device, use_amp, ordinal=False):
     model.eval()
     total_loss, n = 0.0, 0
     ys, probs = [], []
@@ -109,7 +110,7 @@ def evaluate(model, loader, loss_fn, device, use_amp):
         total_loss += loss.item() * x.size(0)
         n += x.size(0)
         ys.append(y.cpu().numpy())
-        probs.append(torch.softmax(logits.float(), dim=1).cpu().numpy())
+        probs.append(logits_to_probs(logits, ordinal).cpu().numpy())  # sıralı kipte 3 logit -> 4 sınıf
     return total_loss / n, np.concatenate(ys), np.concatenate(probs)
 
 
@@ -160,7 +161,11 @@ def parse_args():
     ap.add_argument("--no-bn", action="store_true", help="BatchNorm'u kapat (ablasyon)")
     ap.add_argument("--no-skip", action="store_true", help="atlama bağlantısını kapat (mini_resnet ablasyonu)")
     ap.add_argument("--augment", default="flip_rot", choices=AUGMENT_MODES)
-    ap.add_argument("--loss", default="ce", choices=["ce", "weighted_ce"])
+    ap.add_argument("--loss", default="ce", choices=LOSS_NAMES,
+                    help="ce, weighted_ce, focal (E3) ya da ordinal (E5, 3 çıkış + BCE)")
+    ap.add_argument("--focal-gamma", type=float, default=2.0, help="--loss focal için gamma")
+    ap.add_argument("--sampler", default="none", choices=["none", "weighted"],
+                    help="weighted: sınıfları eşit sıklıkla örnekleyen WeightedRandomSampler (E3)")
     ap.add_argument("--epochs", type=int, default=40)
     ap.add_argument("--batch-size", type=int, default=32)
     ap.add_argument("--lr", type=float, default=1e-3)
@@ -211,17 +216,20 @@ def main():
     val_ds = CachedBCIDataset(train_npz, build_transforms(False), va_idx)
     del full
     loader_kw = dict(num_workers=args.workers, pin_memory=device.type == "cuda")
-    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, drop_last=True, **loader_kw)
+    sampler = (make_weighted_sampler(train_ds.labels, len(CLASS_NAMES), generator=torch.Generator().manual_seed(args.seed))
+               if args.sampler == "weighted" else None)
+    train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=sampler is None, sampler=sampler,
+                              drop_last=True, **loader_kw)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size * 2, shuffle=False, **loader_kw)
     print(f"eğitim={len(train_ds)} {train_ds.class_counts()}  doğrulama={len(val_ds)} {val_ds.class_counts()}")
 
     # --- model, kayıp, eniyileyici ---
-    model = build_model(args.model, width=args.width, depth=args.depth, dropout=args.dropout,
+    ordinal = args.loss == "ordinal"
+    model = build_model(args.model, num_outputs=num_outputs_for(args.loss, len(CLASS_NAMES)), width=args.width, depth=args.depth, dropout=args.dropout,
                         use_bn=not args.no_bn, use_skip=not args.no_skip).to(device)
     total_p, train_p = count_parameters(model)
     print(f"{run_name}: toplam={total_p / 1e6:.2f} M  eğitilebilir={train_p / 1e6:.2f} M  cihaz={device}  lr={lr}")
-    weight = class_weights(train_ds.labels, len(CLASS_NAMES), device) if args.loss == "weighted_ce" else None
-    loss_fn = nn.CrossEntropyLoss(weight=weight)
+    loss_fn = build_loss(args.loss, train_ds.labels, len(CLASS_NAMES), gamma=args.focal_gamma, device=device)
     optimizer = torch.optim.Adam([p for p in model.parameters() if p.requires_grad],
                                  lr=lr, weight_decay=args.weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
@@ -239,7 +247,7 @@ def main():
     for epoch in range(1, args.epochs + 1):
         epochs_run = epoch
         train_loss = run_epoch_train(model, train_loader, loss_fn, optimizer, scaler, device, use_amp)
-        val_loss, y_true, y_prob = evaluate(model, val_loader, loss_fn, device, use_amp)
+        val_loss, y_true, y_prob = evaluate(model, val_loader, loss_fn, device, use_amp, ordinal)
         m = get_metrics(y_true, y_prob)
         scheduler.step()
         last_metrics = m
@@ -270,7 +278,7 @@ def main():
 
     # --- en iyi ağırlıklarla son değerlendirme ---
     model.load_state_dict(torch.load(best_path, map_location=device))
-    _, y_true, y_prob = evaluate(model, val_loader, loss_fn, device, use_amp)
+    _, y_true, y_prob = evaluate(model, val_loader, loss_fn, device, use_amp, ordinal)
     fig = confusion_figure(y_true, y_prob, f"Doğrulama, en iyi epoch ({best_epoch})")
     writer.add_figure("val/confusion_matrix_best", fig, best_epoch)
     plt.close(fig)
@@ -280,7 +288,7 @@ def main():
         test_ds = CachedBCIDataset(os.path.join(args.cache, f"{args.modality}_test_{args.size}.npz"),
                                    build_transforms(False))
         test_loader = DataLoader(test_ds, batch_size=args.batch_size * 2, shuffle=False, **loader_kw)
-        _, yt, yp = evaluate(model, test_loader, loss_fn, device, use_amp)
+        _, yt, yp = evaluate(model, test_loader, loss_fn, device, use_amp, ordinal)
         test_metrics = get_metrics(yt, yp)
         fig = confusion_figure(yt, yp, "Test")
         writer.add_figure("test/confusion_matrix", fig, best_epoch)
@@ -290,7 +298,7 @@ def main():
     hparams = {"model": args.model, "modality": args.modality, "width": args.width,
                "depth": args.depth if args.depth is not None else -1, "dropout": args.dropout,
                "use_bn": not args.no_bn, "use_skip": not args.no_skip, "augment": args.augment,
-               "loss": args.loss, "lr": lr, "batch_size": args.batch_size, "size": args.size,
+               "loss": args.loss, "sampler": args.sampler, "lr": lr, "batch_size": args.batch_size, "size": args.size,
                "seed": args.seed, "split_mode": args.split_mode}
     writer.add_hparams(hparams, {"hparam/val_macro_f1": best_f1})
     writer.close()
@@ -299,12 +307,14 @@ def main():
         "exp": args.exp, "run": run_name, "model": args.model, "modality": args.modality,
         "size": args.size, "width": args.width, "depth": args.depth if args.depth is not None else "",
         "dropout": args.dropout, "use_bn": not args.no_bn, "use_skip": not args.no_skip,
-        "augment": args.augment, "loss": args.loss, "lr": lr, "batch_size": args.batch_size,
+        "augment": args.augment, "loss": args.loss, "sampler": args.sampler, "lr": lr, "batch_size": args.batch_size,
         "split_mode": args.split_mode, "seed": args.seed, "epochs_run": epochs_run, "best_epoch": best_epoch,
         "val_macro_f1": round(best_metrics["macro_f1"], 4),
         "val_balanced_acc": round(best_metrics["balanced_acc"], 4),
         "val_accuracy": round(best_metrics["accuracy"], 4),
         "val_macro_f1_last": round(last_metrics["macro_f1"], 4),
+        "val_qwk": round(best_metrics["qwk"], 4) if "qwk" in best_metrics else "",
+        "val_mae": round(best_metrics["mae"], 4) if "mae" in best_metrics else "",
         "test_macro_f1": round(test_metrics["macro_f1"], 4) if test_metrics else "",
         "test_balanced_acc": round(test_metrics["balanced_acc"], 4) if test_metrics else "",
         "train_time_s": round(train_time),
