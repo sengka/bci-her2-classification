@@ -8,6 +8,7 @@ Hızlı deneme (iki epoch, 256 örnek):
 
 Akış:
     1. Eğitim önbelleğini yükle, sınıf oranlarını koruyarak %15'ini doğrulamaya ayır (sabit bölme tohumu).
+       `--split-mode grouped` ile yaklaşık slayt gruplarına göre ayrılır (src/grouping.py, E6).
     2. Her epoch: eğitim, doğrulama, metrikler, TensorBoard.
     3. Doğrulama makro-F1'i en yüksek epoch'un ağırlıkları `best.pt` olarak saklanır.
        `--patience` epoch boyunca iyileşme olmazsa eğitim durur.
@@ -36,6 +37,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 from augment import AUGMENT_MODES, build_transforms
 from bci_data import CLASS_NAMES, CachedBCIDataset, stratified_train_val_indices
+from grouping import grouped_train_val_indices, load_or_make_groups
 from models import MODEL_NAMES, build_model, count_parameters
 
 # Kişi 2'nin metrik modülü (src/metrics.py) varsa onu kullanırız; yoksa aşağıdaki sade sürüm devreye girer.
@@ -167,6 +169,11 @@ def parse_args():
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--split-seed", type=int, default=42, help="eğitim/doğrulama bölmesi tohumu (sabit kalır)")
     ap.add_argument("--val-fraction", type=float, default=0.15)
+    ap.add_argument("--split-mode", default="random", choices=["random", "grouped"],
+                    help="random: yama düzeyinde rastgele (varsayılan). grouped: yaklaşık slayt gruplarına göre (E6)")
+    ap.add_argument("--n-clusters", type=int, default=60, help="gruplu bölmede küme sayısı")
+    ap.add_argument("--group-modality", default="HE", choices=["IHC", "HE"],
+                    help="grupları hangi modaliteden kümele (varsayılan H&E)")
     ap.add_argument("--limit", type=int, default=None, help="hızlı deneme: eğitimde en çok bu kadar örnek")
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--amp", action=argparse.BooleanOptionalAction, default=True, help="karma hassasiyet (GPU)")
@@ -191,7 +198,12 @@ def main():
     # --- veri ---
     train_npz = os.path.join(args.cache, f"{args.modality}_train_{args.size}.npz")
     full = CachedBCIDataset(train_npz)
-    tr_idx, va_idx = stratified_train_val_indices(full.labels, args.val_fraction, args.split_seed)
+    if args.split_mode == "grouped":
+        groups = load_or_make_groups(args.cache, args.size, full.files, args.group_modality,
+                                     args.n_clusters, args.split_seed)
+        tr_idx, va_idx = grouped_train_val_indices(full.labels, groups, args.val_fraction, args.split_seed)
+    else:
+        tr_idx, va_idx = stratified_train_val_indices(full.labels, args.val_fraction, args.split_seed)
     if args.limit is not None:
         tr_idx = sorted(random.Random(args.split_seed).sample(tr_idx, min(args.limit, len(tr_idx))))
         va_idx = va_idx[: max(args.limit // 4, 8)]
@@ -279,7 +291,7 @@ def main():
                "depth": args.depth if args.depth is not None else -1, "dropout": args.dropout,
                "use_bn": not args.no_bn, "use_skip": not args.no_skip, "augment": args.augment,
                "loss": args.loss, "lr": lr, "batch_size": args.batch_size, "size": args.size,
-               "seed": args.seed}
+               "seed": args.seed, "split_mode": args.split_mode}
     writer.add_hparams(hparams, {"hparam/val_macro_f1": best_f1})
     writer.close()
 
@@ -288,7 +300,7 @@ def main():
         "size": args.size, "width": args.width, "depth": args.depth if args.depth is not None else "",
         "dropout": args.dropout, "use_bn": not args.no_bn, "use_skip": not args.no_skip,
         "augment": args.augment, "loss": args.loss, "lr": lr, "batch_size": args.batch_size,
-        "seed": args.seed, "epochs_run": epochs_run, "best_epoch": best_epoch,
+        "split_mode": args.split_mode, "seed": args.seed, "epochs_run": epochs_run, "best_epoch": best_epoch,
         "val_macro_f1": round(best_metrics["macro_f1"], 4),
         "val_balanced_acc": round(best_metrics["balanced_acc"], 4),
         "val_accuracy": round(best_metrics["accuracy"], 4),
