@@ -82,3 +82,47 @@ Gruplu bölmeyle eğitim (`--tag grouped` ile, tohum 42, 43, 44):
 ```python
 !python /content/bci-her2-classification/src/train.py --cache /content/cache --exp E6 --model dw_cnn --split-mode grouped --tag grouped --patience 40 --seed 42 --out /content/drive/MyDrive/bci-her2-classification/runs --results /content/drive/MyDrive/bci-her2-classification/results.csv
 ```
+
+## Sonuçlar
+
+`results/results.csv`: tüm koşular (her koşu bir satır; `kaynak` sütunu koşuyu kimin çalıştırdığını gösterir).
+`results/ozet.csv`: ayar başına 3 tohumun ortalaması ± örneklem standart sapması (n−1), doğrulama kümesi.
+`results/e7_eval.csv`: E7 kısayol değerlendirmesi (temiz / doğru renkli kare / yanlış renkli kare, Grad-CAM ısı oranı).
+
+Notlar: E1 `dw_cnn` koşuları ile E2 `dw_cnn_ihc` koşuları aynı ayardır (aynı tohumlarda aynı sonuç, tekrarlanabilirlik).
+Erken durdurmayla (patience 7) kesilen ilk `plain_cnn` denemesi ile 10 epoch'luk pilot koşu tabloya alınmadı.
+E7 satırlarındaki doğrulama skoru işaretli (kareli) doğrulama kümesindendir, bu yüzden 1,0'a yakındır.
+
+## Deneyleri yeniden üretme (E2–E7 ve test)
+
+Hepsi aynı hazırlığı kullanır (`--patience 40 --seed 42/43/44`, `--out` ve `--results` Drive'a).
+Aşağıda `S` = `/content/bci-her2-classification/src`, `C` = `/content/cache`.
+
+```python
+# E2: girdi türü (IHC taban çizgisi E1 dw_cnn ile aynıdır)
+!python S/train.py --cache C --exp E2 --model dw_cnn --modality HE --tag he --patience 40 --seed 42 ...
+
+# E3: sınıf dengesizliği (--loss ce | weighted_ce | focal, ya da --sampler weighted)
+!python S/train.py --cache C --exp E3 --model dw_cnn --loss weighted_ce --tag wce --patience 40 --seed 42 ...
+!python S/train.py --cache C --exp E3 --model dw_cnn --loss focal --tag focal --patience 40 --seed 42 ...
+!python S/train.py --cache C --exp E3 --model dw_cnn --sampler weighted --tag sampler --patience 40 --seed 42 ...
+
+# E4: çözünürlük (önce cache_images.py --size 128 ve --size 384 ile önbellekleri üret)
+!python S/cache_images.py --root /content/bci/BCI_dataset --out C --size 384
+!python S/train.py --cache C --exp E4 --model dw_cnn --size 384 --tag size384 --patience 40 --seed 42 ...
+
+# E5: sıralı etiket
+!python S/train.py --cache C --exp E5 --model dw_cnn --loss ordinal --tag ordinal --patience 40 --seed 42 ...
+
+# E7: kontrollü kısayol (işaretçili önbellek üret, eğit, sonra shortcut.py eval ile üç koşulda değerlendir)
+!python S/shortcut.py make --cache C --out /content/cache_e7_p100 --p 1.0
+!python S/train.py --cache /content/cache_e7_p100 --exp E7 --model dw_cnn --tag p100 --patience 40 --seed 42 ...
+!python S/shortcut.py eval --cache C --weights <koşu>/best.pt --model dw_cnn --run dw_cnn_p100_42 --out-csv results/e7_eval.csv
+
+# Test: seçilen ayar (dw_cnn, IHC, 384) test kümesinde bir kere
+!python S/train.py --cache C --exp TEST --model dw_cnn --size 384 --tag final --eval-test --patience 40 --seed 42 ...
+```
+
+`...` yerine `--out` ve `--results` yollarını yazın (yukarıdaki E1 komutundaki gibi). Tam komut satırları
+yukarıdaki E1/E6 örnekleriyle aynı biçimdedir; etiketler (`--tag`) `results.csv`'deki `run` adlarından okunabilir.
+Veri bölme ve tohumlar için `docs/` altındaki yol haritasına bakın.
