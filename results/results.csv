@@ -1,0 +1,65 @@
+exp,run,model,modality,size,width,depth,dropout,use_bn,use_skip,augment,loss,lr,batch_size,seed,epochs_run,best_epoch,val_macro_f1,val_balanced_acc,val_accuracy,test_macro_f1,test_balanced_acc,train_time_s,val_macro_f1_last,split_mode,kaynak,sampler,val_qwk,val_mae
+E1,mini_resnet_p40_42,mini_resnet,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,33,0.8489,0.8179,0.865,,,304,,  ,Kisi1,,,
+E1,dw_cnn_p40_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,35,0.8599,0.8614,0.8735,,,283,,  ,Kisi1,,,
+E1,plain_cnn_p40_42,plain_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,37,0.8196,0.7954,0.8513,,,303,0.8193,  ,Kisi1,,,
+E1,plain_cnn_p40_43,plain_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,40,0.8235,0.7998,0.8547,,,298,0.8235,  ,Kisi1,,,
+E1,mini_resnet_p40_43,mini_resnet,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,40,0.8392,0.8307,0.8684,,,297,0.8392,  ,Kisi1,,,
+E1,dw_cnn_p40_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,36,0.8715,0.8617,0.8974,,,286,0.8625,  ,Kisi1,,,
+E1,plain_cnn_p40_44,plain_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,35,0.8403,0.8185,0.8581,,,303,0.8378,  ,Kisi1,,,
+E1,mini_resnet_p40_44,mini_resnet,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,37,0.8164,0.7912,0.8479,,,308,0.8161,  ,Kisi1,,,
+E1,dw_cnn_p40_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,36,0.8501,0.8462,0.8735,,,286,0.8479,  ,Kisi1,,,
+E1abl,dw_cnn_nobn_42,dw_cnn,IHC,224,32,,0.3,False,True,flip_rot,ce,0.001,32,42,40,1,0.1518,0.25,0.4359,,,274,0.1518,  ,Kisi1,,,
+E1abl,dw_cnn_w16_42,dw_cnn,IHC,224,16,,0.3,True,True,flip_rot,ce,0.001,32,42,40,37,0.7997,0.784,0.8205,,,277,0.7918,  ,Kisi1,,,
+E1abl,dw_cnn_w64_42,dw_cnn,IHC,224,64,,0.3,True,True,flip_rot,ce,0.001,32,42,40,36,0.8675,0.8587,0.894,,,282,0.864,  ,Kisi1,,,
+E1abl,dw_cnn_d3_42,dw_cnn,IHC,224,32,3.0,0.3,True,True,flip_rot,ce,0.001,32,42,40,40,0.8459,0.8357,0.8615,,,278,0.8459,  ,Kisi1,,,
+E1abl,dw_cnn_drop0_42,dw_cnn,IHC,224,32,,0.0,True,True,flip_rot,ce,0.001,32,42,40,39,0.8567,0.8554,0.8718,,,282,0.852,  ,Kisi1,,,
+E1abl,mini_resnet_noskip_42,mini_resnet,IHC,224,32,,0.3,True,False,flip_rot,ce,0.001,32,42,40,38,0.8236,0.7944,0.8462,,,290,0.809,  ,Kisi1,,,
+E1abl,dw_cnn_nobn_lr1e4_42,dw_cnn,IHC,224,32,,0.3,False,True,flip_rot,ce,0.0001,32,42,40,37,0.2833,0.3275,0.5111,,,279,0.2833,  ,Kisi1,,,
+E6,dw_cnn_grouped_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,39,0.7406,0.7369,0.8351,,,314,0.7384,grouped  ,Kisi1,,,
+E6,dw_cnn_grouped_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,40,0.7601,0.7553,0.8475,,,309,0.7601,grouped  ,Kisi1,,,
+E6,dw_cnn_grouped_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,34,0.7039,0.6944,0.8243,,,310,0.6954,grouped  ,Kisi1,,,
+E6,dw_cnn_aug_none_42,dw_cnn,IHC,224,32,,0.3,True,True,none,ce,0.001,32,42,40,29,0.7001,0.6807,0.7265,,,293,0.6825,random  ,Kisi1,,,
+E6,dw_cnn_aug_none_43,dw_cnn,IHC,224,32,,0.3,True,True,none,ce,0.001,32,43,40,40,0.7081,0.6978,0.7282,,,296,0.7081,random  ,Kisi1,,,
+E6,dw_cnn_aug_none_44,dw_cnn,IHC,224,32,,0.3,True,True,none,ce,0.001,32,44,40,33,0.6827,0.6754,0.7077,,,292,0.6586,random  ,Kisi1,,,
+E6,dw_cnn_aug_color_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot_color,ce,0.001,32,42,40,35,0.8003,0.7805,0.8137,,,817,0.7939,random  ,Kisi1,,,
+E6,dw_cnn_aug_color_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot_color,ce,0.001,32,43,40,35,0.7787,0.7624,0.8034,,,811,0.7643,random  ,Kisi1,,,
+E6,dw_cnn_aug_color_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot_color,ce,0.001,32,44,40,34,0.7703,0.7436,0.7932,,,809,0.7662,random  ,Kisi1,,,
+E2,dw_cnn_ihc_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,35,0.8599,0.8614,0.8735,,,318,0.8597,random,Kisi2,,,  
+E2,dw_cnn_he_42,dw_cnn,HE,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,39,0.839,0.8362,0.8479,,,317,0.8336,random,Kisi2,,,  
+E4,dw_cnn_size128_42,dw_cnn,IHC,128,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,35,0.8093,0.787,0.8427,,,154,0.8058,random,Kisi2,,,  
+E4,dw_cnn_size384_42,dw_cnn,IHC,384,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,35,0.9003,0.8953,0.9145,,,730,0.8966,random,Kisi2,,,  
+E2,dw_cnn_ihc_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,36,0.8715,0.8617,0.8974,,,315,0.8625,random,Kisi2,,,  
+E2,dw_cnn_he_43,dw_cnn,HE,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,37,0.8242,0.8152,0.8325,,,310,0.8143,random,Kisi2,,,  
+E4,dw_cnn_size128_43,dw_cnn,IHC,128,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,35,0.8133,0.7933,0.8359,,,156,0.8088,random,Kisi2,,,  
+E4,dw_cnn_size384_43,dw_cnn,IHC,384,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,38,0.8897,0.8815,0.9111,,,732,0.8859,random,Kisi2,,,  
+E2,dw_cnn_ihc_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,36,0.8501,0.8462,0.8735,,,312,0.8479,random,Kisi2,,,  
+E2,dw_cnn_he_44,dw_cnn,HE,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,40,0.8344,0.8279,0.8427,,,310,0.8344,random,Kisi2,,,  
+E4,dw_cnn_size128_44,dw_cnn,IHC,128,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,38,0.8081,0.7829,0.8291,,,158,0.7999,random,Kisi2,,,  
+E4,dw_cnn_size384_44,dw_cnn,IHC,384,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,35,0.8819,0.8769,0.8974,,,715,0.8763,random,Kisi2,,,  
+E3,dw_cnn_ce_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,35,0.8599,0.8614,0.8735,,,315,0.8597,random,Kisi2,none,0.8575,0.1504  
+E3,dw_cnn_wce_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,weighted_ce,0.001,32,42,40,38,0.837,0.8644,0.8393,,,308,0.8323,random,Kisi2,none,0.8119,0.2  
+E3,dw_cnn_focal_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,focal,0.001,32,42,40,36,0.8444,0.8406,0.8667,,,308,0.8386,random,Kisi2,none,0.8144,0.1726  
+E3,dw_cnn_sampler_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,40,0.844,0.8617,0.8513,,,305,0.844,random,Kisi2,weighted,0.8232,0.1846  
+E5,dw_cnn_ordinal_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ordinal,0.001,32,42,40,36,0.8771,0.877,0.8803,,,307,0.8541,random,Kisi2,none,0.8436,0.1521  
+E3,dw_cnn_ce_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,36,0.8715,0.8617,0.8974,,,306,0.8625,random,Kisi2,none,0.8552,0.135  
+E3,dw_cnn_wce_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,weighted_ce,0.001,32,43,40,30,0.8297,0.8493,0.8444,,,306,0.8091,random,Kisi2,none,0.7959,0.2017  
+E3,dw_cnn_focal_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,focal,0.001,32,43,40,33,0.8432,0.8201,0.8615,,,308,0.8302,random,Kisi2,none,0.839,0.1641  
+E3,dw_cnn_sampler_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,40,0.8325,0.8517,0.8393,,,305,0.8325,random,Kisi2,weighted,0.8173,0.1966  
+E5,dw_cnn_ordinal_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ordinal,0.001,32,43,40,39,0.8391,0.8399,0.853,,,304,0.833,random,Kisi2,none,0.8237,0.1795  
+E3,dw_cnn_ce_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,36,0.8501,0.8462,0.8735,,,311,0.8479,random,Kisi2,none,0.8437,0.1556  
+E3,dw_cnn_wce_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,weighted_ce,0.001,32,44,40,38,0.7946,0.8358,0.8154,,,310,0.7894,random,Kisi2,none,0.7883,0.2308  
+E3,dw_cnn_focal_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,focal,0.001,32,44,40,36,0.8321,0.8257,0.853,,,314,0.8319,random,Kisi2,none,0.7972,0.1915  
+E3,dw_cnn_sampler_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,35,0.8243,0.8537,0.8462,,,313,0.81,random,Kisi2,weighted,0.81,0.1949  
+E5,dw_cnn_ordinal_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ordinal,0.001,32,44,40,36,0.8504,0.8445,0.8701,,,308,0.8354,random,Kisi2,none,0.834,0.1624  
+E7,dw_cnn_p100_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,1,1.0,1.0,1.0,,,299,1.0,random,Kisi2,none,1.0,0.0  
+E7,dw_cnn_p80_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,38,0.9285,0.9274,0.9316,,,291,0.9209,random,Kisi2,none,0.91,0.0872  
+E7,dw_cnn_p100_random_42,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,1,1.0,1.0,1.0,,,294,1.0,random,Kisi2,none,1.0,0.0  
+E7,dw_cnn_p100_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,1,1.0,1.0,1.0,,,293,1.0,random,Kisi2,none,1.0,0.0  
+E7,dw_cnn_p80_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,32,0.9028,0.8923,0.9231,,,295,0.896,random,Kisi2,none,0.8879,0.1026  
+E7,dw_cnn_p100_random_43,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,1,1.0,1.0,1.0,,,292,1.0,random,Kisi2,none,1.0,0.0  
+E7,dw_cnn_p100_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,1,1.0,1.0,1.0,,,293,1.0,random,Kisi2,none,1.0,0.0  
+E7,dw_cnn_p80_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,36,0.9151,0.9108,0.9282,,,286,0.9114,random,Kisi2,none,0.8903,0.0974  
+E7,dw_cnn_p100_random_44,dw_cnn,IHC,224,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,2,1.0,1.0,1.0,,,301,1.0,random,Kisi2,none,1.0,0.0  
+TEST,dw_cnn_final_42,dw_cnn,IHC,384,32,,0.3,True,True,flip_rot,ce,0.001,32,42,40,35,0.9003,0.8953,0.9145,0.8574,0.8578,711,0.8966,random,Kisi2,none,0.886,0.1111  
+TEST,dw_cnn_final_43,dw_cnn,IHC,384,32,,0.3,True,True,flip_rot,ce,0.001,32,43,40,38,0.8897,0.8815,0.9111,0.8839,0.8751,710,0.8859,random,Kisi2,none,0.8814,0.1145  
+TEST,dw_cnn_final_44,dw_cnn,IHC,384,32,,0.3,True,True,flip_rot,ce,0.001,32,44,40,35,0.8819,0.8769,0.8974,0.8786,0.8806,694,0.8763,random,Kisi2,none,0.8654,0.1316  
